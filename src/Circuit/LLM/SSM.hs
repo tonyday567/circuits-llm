@@ -1,6 +1,6 @@
 {-# LANGUAGE DerivingStrategies #-}
 
--- | Linear state-space model as a 'MooreT' and the associative-scan law.
+-- | Linear state-space model as a 'Moore' and the associative-scan law.
 --
 -- A scalar linear SSM is the recurrence @h_t = a_t h_{t-1} + b_t@.  Each step
 -- is an affine function @(a_t, b_t)@; composition of affine functions is
@@ -33,7 +33,7 @@ module Circuit.LLM.SSM
     runMultiHeadSSMSystem,
     runSharedInputMultiHeadSSMSystem,
 
-    -- * Body / MooreT view
+    -- * Body / Moore view
     ssmProcess,
     ssmSystem,
 
@@ -42,8 +42,7 @@ module Circuit.LLM.SSM
   )
 where
 
-import Circuit.Machine (Moore (Moore), MooreT (..))
-import Circuit.Step (Step (..))
+import Circuit.Channel (Channel (..), Moore, Step (..))
 import Circuit.Poly (Dir, Eval (..), Mono, Poly (PTensor), Pos, monoDir, monoIn)
 import Data.List (foldl1', scanl')
 import Data.Void (Void, absurd)
@@ -115,25 +114,16 @@ assocSSM :: Double -> [Aff] -> [Double]
 assocSSM h0 = map (\(Aff a b) -> a * h0 + b) . assocScan
 
 -- | A 'Moore' body whose state is the hidden state @h@ and whose output is @h@.
--- Input is the affine coefficient pair @(a_t, b_t)@.  The 'init' leg seeds with
--- @h0 = 0@; rebuild 'init' from 'commit' for a non-zero seed (see the axioma
--- checks).
+-- Input is the affine coefficient pair @(a_t, b_t)@; the runner supplies @h0@.
 ssmSystem :: Moore (,) Double (->) Aff Double
 ssmSystem =
-  Moore
-    (\aff -> let Aff _ b = aff in b)
+  Channel
     (\(h, aff) -> let Aff a b = aff in a * h + b)
-    id
+    (\h -> ((), h))
 
--- | A 'MooreT' whose state is the hidden state @h@ and whose output is @h@.
--- Input is the affine coefficient pair @(a_t, b_t)@.
---
--- This is the first-input-seeded presentation with @h0 = 0@.  The commit
--- steps from the seed rather than reading it: the first state is
--- @commit (0, aff)@, so the seed is never observed and no input is dropped.
--- Vary the seed in the commit for a non-zero @h0@.
-ssmProcess :: MooreT (,) (->) Aff Double
-ssmProcess = MooreT ssmSystem
+-- | The same recurrent 'Moore' presented for canonical scans.
+ssmProcess :: Moore (,) Double (->) Aff Double
+ssmProcess = ssmSystem
 
 -- ---------------------------------------------------------------------------
 -- Vector (harpie) affine SSM — diagonal-matrix state
@@ -183,7 +173,7 @@ assocSSMVec h0 = map (\(AffVec a b) -> zipWith (+) (zipWith (*) a h0) b) . assoc
 
 -- | Run a deterministic monomial body over a list of inputs, returning
 -- the observations and the final state.  This is the same semantics as
--- 'Circuit.Machine.scan' over the corresponding 'MooreT', but stated
+-- 'Circuit.Channel.scanM' over the corresponding 'Moore', but stated
 -- directly on the 'Step' view.
 mooreMorphism :: Step (,) (,) s s (->) (Either Void i) (o, ()) -> s -> [i] -> ([o], s)
 mooreMorphism (Step sys) s0 is = go s0 is []

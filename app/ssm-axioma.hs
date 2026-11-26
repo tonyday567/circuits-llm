@@ -19,11 +19,9 @@ import Circuit.LLM.SSM
     seqSSM,
     seqSSMVec,
     ssmProcess,
-    ssmSystem,
     ssmSystemVec,
   )
-import Circuit.Machine (Moore (Moore), moore, scan)
-import Circuit.Step (Step (..))
+import Circuit.Channel (Step (..), scanM)
 import Circuit.Poly (monoIn)
 import Data.List (foldl', scanl')
 import Data.Vector.Unboxed qualified as V
@@ -214,11 +212,11 @@ main = do
                 | k <- chunkSizes
                 ],
         check "SSM Process scan equals sequential scan" $
-          let procResult = scan ssmProcess steps
+          let procResult = drop 1 (scanM 0 ssmProcess steps)
               seqResult = seqSSM 0 steps
            in and [approx x y | (x, y) <- zip procResult seqResult],
         check "SSM Process scan equals associative scan" $
-          let procResult = scan ssmProcess steps
+          let procResult = drop 1 (scanM 0 ssmProcess steps)
               assocResult = assocSSM 0 steps
            in and [approx x y | (x, y) <- zip procResult assocResult],
         check "SSM vector sequential scan equals associative scan" $
@@ -283,13 +281,12 @@ main = do
               (indOuts, _) = runMultiHeadSSMSystem (h0, h0) [(aff, aff) | aff <- sharedSteps]
            in tensorOuts == indOuts,
         -- -----------------------------------------------------------------------
-        -- Commit-seed oracle: the seed rides in the commit, never observed
+        -- Explicit-seed oracle: the initial state is observed, then commits run
         -- -----------------------------------------------------------------------
-        check "SSM process carries h0 as a commit seed" $
+        check "SSM process carries h0 as an explicit seed" $
           let h0 = 3.0
               affs = [Aff 0.5 1, Aff 0.5 2, Aff 0.5 3]
-              stepFromSeed = case ssmSystem of Moore _ k _ -> k
-              procResult = scan (moore (\aff -> stepFromSeed (h0, aff)) (curry stepFromSeed) id) affs
+              procResult = drop 1 (scanM h0 ssmProcess affs)
               seqResult = seqSSM h0 affs
            in and [approx x y | (x, y) <- zip procResult seqResult],
         -- -----------------------------------------------------------------------
