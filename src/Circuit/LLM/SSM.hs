@@ -16,7 +16,7 @@ module Circuit.LLM.SSM
     assocSSM,
     chunkedScan,
 
-    -- * Vector (harpie) affine SSM
+    -- * Vector (numhask-array) affine SSM
     AffVec (..),
     affCompVec,
     seqSSMVec,
@@ -46,7 +46,7 @@ import Circuit.Channel (Channel (..), Moore, Step (..))
 import Circuit.Poly (Dir, Eval (..), Mono, Poly (PTensor), Pos, monoDir, monoIn)
 import Data.List (foldl1', scanl')
 import Data.Void (Void, absurd)
-import Harpie.Array (Array, zipWith)
+import NumHask.Array (Array, zipWith)
 import Prelude hiding (zipWith)
 
 -- | An affine function @h -> a * h + b@.
@@ -126,10 +126,10 @@ ssmProcess :: Moore (,) Double (->) Aff Double
 ssmProcess = ssmSystem
 
 -- ---------------------------------------------------------------------------
--- Vector (harpie) affine SSM — diagonal-matrix state
+-- Vector (numhask-array) affine SSM — diagonal-matrix state
 -- ---------------------------------------------------------------------------
 
--- | Elementwise affine function on a harpie 1-D array:
+-- | Elementwise affine function on a numhask-array 1-D array:
 -- @h_i -> a_i * h_i + b_i@.  This is the diagonal-matrix special case of the
 -- full matrix SSM; it already exercises the associative-scan law on arrays.
 data AffVec = AffVec
@@ -183,7 +183,7 @@ mooreMorphism (Step sys) s0 is = go s0 is []
       let (s', (o, ())) = sys (s, monoIn i)
        in go s' iss (o : acc)
 
--- | Vector SSM as a monomial body with harpie state, input 'AffVec', and
+-- | Vector SSM as a monomial body with numhask-array state, input 'AffVec', and
 -- full state observation.
 ssmSystemVec :: Step (,) (,) (Array Double) (Array Double) (->) (Either Void AffVec) (Array Double, ())
 ssmSystemVec = Step $ \(h, d) ->

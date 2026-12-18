@@ -17,7 +17,9 @@ where
 import Data.Foldable (maximum, sum)
 import Data.List (foldl1')
 import Data.Vector.Unboxed qualified as V
-import Harpie.Array
+import NumHask.Algebra.Additive (Additive)
+import NumHask.Algebra.Multiplicative (Multiplicative)
+import NumHask.Array
   ( Array,
     array,
     concatenate,
@@ -31,9 +33,7 @@ import Harpie.Array
     transpose,
     zipWith,
   )
-import Harpie.Array qualified as H (imap)
-import NumHask.Algebra.Additive (Additive)
-import NumHask.Algebra.Multiplicative (Multiplicative)
+import NumHask.Array qualified as H (imap)
 import Prelude hiding (drop, maximum, sum, take, zipWith)
 
 -- | Numerically stable softmax along dimension 0 (row-wise).

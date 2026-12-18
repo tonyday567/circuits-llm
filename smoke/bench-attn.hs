@@ -6,7 +6,7 @@ import Circuit.LLM.Attention
 import Control.Exception (evaluate)
 import Control.Monad (replicateM_)
 import Data.Foldable (sum)
-import Harpie.Array (Array, array)
+import NumHask.Array (Array, array)
 import System.CPUTime (getCPUTime)
 import Text.Printf (printf)
 

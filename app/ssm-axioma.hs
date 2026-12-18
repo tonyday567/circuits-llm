@@ -1,5 +1,6 @@
 module Main where
 
+import Circuit.Channel (Step (..), scanM)
 import Circuit.LLM.Attention (causalMask, multiHeadAttention)
 import Circuit.LLM.SSM
   ( Aff (..),
@@ -21,11 +22,10 @@ import Circuit.LLM.SSM
     ssmProcess,
     ssmSystemVec,
   )
-import Circuit.Channel (Step (..), scanM)
 import Circuit.Poly (monoIn)
 import Data.List (foldl', scanl')
 import Data.Vector.Unboxed qualified as V
-import Harpie.Array (Array, array, mult, shape, zipWith, (!))
+import NumHask.Array (Array, array, mult, shape, zipWith, (!))
 import Prelude hiding (zipWith)
 import Prelude qualified
 

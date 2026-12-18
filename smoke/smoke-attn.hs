@@ -2,11 +2,11 @@ module Main where
 
 import Circuit.LLM.Attention
 import qualified Data.Vector.Unboxed as V
-import Harpie.Array (Array, array, index, shape)
+import NumHask.Array (Array, array, index, shape)
 import Text.Printf (printf)
 
 (!) :: Array a -> [Int] -> a
-(!) = Harpie.Array.index
+(!) = NumHask.Array.index
 
 main :: IO ()
 main = do

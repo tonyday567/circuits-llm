@@ -2,7 +2,7 @@ module Main where
 
 import Control.Exception (evaluate)
 import Data.Foldable (sum)
-import Harpie.Array (Array, array, index, mult, shape, transpose)
+import NumHask.Array (Array, array, index, mult, shape, transpose)
 import System.CPUTime (getCPUTime)
 import Text.Printf (printf)
 
