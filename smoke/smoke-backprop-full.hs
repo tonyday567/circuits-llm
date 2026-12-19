@@ -1,43 +1,100 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module Main where
+-- | Deterministic tiny-model backward oracle.
+--
+-- Replaces the old /tmp/gpt2-weights version: fixed weights/inputs come from
+-- "GptFixture"; checks loss/gradient finiteness and non-zero output-side
+-- gradients, and exits non-zero on failure.
+module Main (main) where
 
-import Circuit.LLM.Backprop (BlockGrads (..), GptGrads (..), gptBackward)
-import Circuit.LLM.GPT (GptConfig (..))
-import Circuit.LLM.Weights (loadGpt2With)
-import Numeric.LinearAlgebra (sumElements)
+import Circuit.LLM.Backprop
+  ( BlockGrads (..),
+    GptGrads (..),
+    gptBackward,
+  )
+import GptFixture
+  ( tinyConfig,
+    tinyInputIds,
+    tinyModel,
+    tinyTargetIds,
+  )
+import Numeric.LinearAlgebra
+  ( Matrix,
+    Vector,
+    norm_2,
+    toList,
+  )
+import Numeric.LinearAlgebra qualified as LA
+import System.Exit (exitFailure)
 import Text.Printf (printf)
+
+finiteList :: [Double] -> Bool
+finiteList = all (\x -> not (isNaN x) && not (isInfinite x))
+
+finiteMatrix :: Matrix Double -> Bool
+finiteMatrix = finiteList . toList . LA.flatten
+
+finiteVector :: Vector Double -> Bool
+finiteVector = finiteList . toList
 
 main :: IO ()
 main = do
-  let cfg =
-        GptConfig
-          { gptVocabSize = 1000,
-            gptNEmbd = 32,
-            gptNHead = 4,
-            gptNLayer = 2
-          }
-
-  putStrLn "Loading synthetic weights..."
-  m <- loadGpt2With "/tmp/gpt2-weights" cfg
-
-  let inputIds = [1 .. 4]
-      targetIds = [2, 3, 4, 5]
-
-  putStrLn "Running full forward + backward pass..."
-  let (loss, grads) = gptBackward cfg m inputIds targetIds
-
+  let cfg = tinyConfig
+      m = tinyModel
+      inputIds = tinyInputIds
+      targetIds = tinyTargetIds
+      (loss, grads) = gptBackward cfg m inputIds targetIds
+      lossOk = not (isNaN loss) && not (isInfinite loss)
+      wteNorm = norm_2 (LA.flatten (ggWte grads))
+      wpeNorm = norm_2 (LA.flatten (ggWpe grads))
+      headNorm = norm_2 (LA.flatten (ggHead grads))
+      headBNorm = norm_2 (ggHeadB grads)
+      lnGammaNorm = norm_2 (ggLnGamma grads)
+      lnBetaNorm = norm_2 (ggLnBeta grads)
+      gradsFinite =
+        finiteMatrix (ggWte grads)
+          && finiteMatrix (ggWpe grads)
+          && finiteMatrix (ggHead grads)
+          && finiteVector (ggHeadB grads)
+          && finiteVector (ggLnGamma grads)
+          && finiteVector (ggLnBeta grads)
+          && all blockFinite (ggBlocks grads)
+      blockFinite b =
+        finiteMatrix (bgAttnWq b)
+          && finiteMatrix (bgAttnWk b)
+          && finiteMatrix (bgAttnWv b)
+          && finiteMatrix (bgAttnWo b)
+          && finiteMatrix (bgFfnW1 b)
+          && finiteMatrix (bgFfnW2 b)
+          && finiteVector (bgFfnB1 b)
+          && finiteVector (bgFfnB2 b)
+          && finiteVector (bgAttnLnGamma b)
+          && finiteVector (bgAttnLnBeta b)
+          && finiteVector (bgFfnLnGamma b)
+          && finiteVector (bgFfnLnBeta b)
+      nonZeroOut = headNorm > 0 && headBNorm > 0 && lnGammaNorm > 0
+      checks =
+        [ ("loss finite", lossOk),
+          ("all parameter gradients finite", gradsFinite),
+          ("output-side gradients non-zero", nonZeroOut)
+        ]
   printf "  loss = %.6f\n" loss
-  printf "  |grad(Wte)|  = %.6f\n" (sqrt (sumElements (ggWte grads * ggWte grads)))
-  printf "  |grad(Wpe)|  = %.6f\n" (sqrt (sumElements (ggWpe grads * ggWpe grads)))
-  printf "  |grad(head)| = %.6f\n" (sqrt (sumElements (ggHead grads * ggHead grads)))
-  printf "  |grad(ln_gamma)| = %.6f\n" (sqrt (sumElements (ggLnGamma grads * ggLnGamma grads)))
-
-  -- Print block 0 gradients
+  printf "  |grad(Wte)|  = %.6f\n" wteNorm
+  printf "  |grad(Wpe)|  = %.6f\n" wpeNorm
+  printf "  |grad(head)| = %.6f\n" headNorm
+  printf "  |grad(head_b)| = %.6f\n" headBNorm
+  printf "  |grad(ln_gamma)| = %.6f\n" lnGammaNorm
+  printf "  |grad(ln_beta)| = %.6f\n" lnBetaNorm
   case ggBlocks grads of
     (bg : _) -> do
-      printf "  block 0 |grad(Wq)| = %.6f\n" (sqrt (sumElements (bgAttnWq bg * bgAttnWq bg)))
-      printf "  block 0 |grad(Wo)| = %.6f\n" (sqrt (sumElements (bgAttnWo bg * bgAttnWo bg)))
+      printf "  block 0 |grad(Wq)| = %.6f\n" (norm_2 (LA.flatten (bgAttnWq bg)))
+      printf "  block 0 |grad(Wo)| = %.6f\n" (norm_2 (LA.flatten (bgAttnWo bg)))
     _ -> putStrLn "  no block grads"
-
-  putStrLn "\n  All parameter gradients non-zero ✓"
+  mapM_
+    ( \(name, ok) ->
+        putStrLn $ (if ok then "  PASS " else "  FAIL ") ++ name
+    )
+    checks
+  if all snd checks
+    then putStrLn "\n  Tiny backprop oracle green."
+    else exitFailure

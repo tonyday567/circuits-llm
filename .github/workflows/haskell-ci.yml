@@ -97,6 +97,16 @@ jobs:
       - name: Build
         run: cabal --project-file=cabal.project.ci build all
 
+      - name: Run oracles
+        run: |
+          cabal --project-file=cabal.project.ci run circuits-llm-ssm-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-ce-margin-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-gpt-fixture-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-mixer-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-backprop-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-attn-axioma
+          cabal --project-file=cabal.project.ci run circuits-llm-backprop-full-axioma
+
       - name: Check cabal file
         run: cabal check
 
