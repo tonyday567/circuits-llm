@@ -22,7 +22,6 @@ import Circuit.LLM.SSM
     ssmProcess,
     ssmSystemVec,
   )
-import Circuit.Poly (monoIn)
 import Data.List (foldl', scanl')
 import Data.Vector.Unboxed qualified as V
 import NumHask.Array (Array, array, mult, shape, zipWith, (!))
@@ -348,7 +347,7 @@ main = do
                 let Step f = coupledMultiHeadSSMSystem
                     go s [] acc = (reverse acc, s)
                     go (x, y) ((a1, a2) : rest) acc =
-                      let ((x', y'), ((o1, ()), (o2, ()))) = f ((x, y), (monoIn a1, monoIn a2))
+                      let ((x', y'), (o1, o2)) = f ((x, y), (a1, a2))
                        in go (x', y') rest ((o1, o2) : acc)
                  in go (h1, h2) [(aff1, aff2)] []
            in indOuts /= coupOuts

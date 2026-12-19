@@ -43,9 +43,8 @@ module Circuit.LLM.SSM
 where
 
 import Circuit.Channel (Channel (..), Moore, Step (..))
-import Circuit.Poly (Dir, Eval (..), Mono, Poly (PTensor), Pos, monoDir, monoIn)
+import Circuit.Poly (Dir, Mono, PTensor, Pos)
 import Data.List (foldl1', scanl')
-import Data.Void (Void, absurd)
 import NumHask.Array (Array, zipWith)
 import Prelude hiding (zipWith)
 
@@ -175,21 +174,21 @@ assocSSMVec h0 = map (\(AffVec a b) -> zipWith (+) (zipWith (*) a h0) b) . assoc
 -- the observations and the final state.  This is the same semantics as
 -- 'Circuit.Channel.scanM' over the corresponding 'Moore', but stated
 -- directly on the 'Step' view.
-mooreMorphism :: Step (,) (,) s s (->) (Either Void i) (o, ()) -> s -> [i] -> ([o], s)
+mooreMorphism :: Step (,) (,) s s (->) i o -> s -> [i] -> ([o], s)
 mooreMorphism (Step sys) s0 is = go s0 is []
   where
     go s [] acc = (reverse acc, s)
     go s (i : iss) acc =
-      let (s', (o, ())) = sys (s, monoIn i)
+      let (s', o) = sys (s, i)
        in go s' iss (o : acc)
 
 -- | Vector SSM as a monomial body with numhask-array state, input 'AffVec', and
 -- full state observation.
-ssmSystemVec :: Step (,) (,) (Array Double) (Array Double) (->) (Either Void AffVec) (Array Double, ())
+ssmSystemVec :: Step (,) (,) (Array Double) (Array Double) (->) AffVec (Array Double)
 ssmSystemVec = Step $ \(h, d) ->
-  let AffVec a b = monoDir d
+  let AffVec a b = d
       h' = zipWith (+) (zipWith (*) a h) b
-   in (h', (h', ()))
+   in (h', h')
 
 -- ---------------------------------------------------------------------------
 -- Multi-head SSM as a PTensor-polynomial body
@@ -206,15 +205,12 @@ type MultiHeadP = PTensor (Mono AffVec (Array Double)) (Mono AffVec (Array Doubl
 -- layers: both heads fire on the same tick, each with its own input.  A
 -- cartesian 'Prod' would force a choice between heads via @Either@ directions.
 multiHeadSSMSystem :: Step (,) (,) (Array Double, Array Double) (Array Double, Array Double) (->) (Dir MultiHeadP) (Pos MultiHeadP)
-multiHeadSSMSystem = Step $ \case
-  ((h1, h2), (Right aff1, Right aff2)) ->
-    let AffVec a1 b1 = aff1
-        AffVec a2 b2 = aff2
-        h1' = zipWith (+) (zipWith (*) a1 h1) b1
-        h2' = zipWith (+) (zipWith (*) a2 h2) b2
-     in ((h1', h2'), ((h1', ()), (h2', ())))
-  (_, (Left v, _)) -> absurd v
-  (_, (_, Left v)) -> absurd v
+multiHeadSSMSystem = Step $ \((h1, h2), (aff1, aff2)) ->
+  let AffVec a1 b1 = aff1
+      AffVec a2 b2 = aff2
+      h1' = zipWith (+) (zipWith (*) a1 h1) b1
+      h2' = zipWith (+) (zipWith (*) a2 h2) b2
+   in ((h1', h2'), (h1', h2'))
 
 -- | Run the multi-head SSM with independent per-head inputs.
 --
@@ -227,7 +223,7 @@ runMultiHeadSSMSystem s0 affPairs =
   let Step f = multiHeadSSMSystem
       go s [] acc = (reverse acc, s)
       go (h1, h2) ((aff1, aff2) : affs') acc =
-        let ((h1', h2'), ((o1, ()), (o2, ()))) = f ((h1, h2), (monoIn aff1, monoIn aff2))
+        let ((h1', h2'), (o1, o2)) = f ((h1, h2), (aff1, aff2))
          in go (h1', h2') affs' ((o1, o2) : acc)
    in go s0 affPairs []
 
@@ -248,14 +244,11 @@ runSharedInputMultiHeadSSMSystem s0 affs = runMultiHeadSSMSystem s0 [(aff, aff) 
 -- on head 2's state.  It is the "flip" oracle for the multi-head centrality
 -- pair.
 coupledMultiHeadSSMSystem :: Step (,) (,) (Array Double, Array Double) (Array Double, Array Double) (->) (Dir MultiHeadP) (Pos MultiHeadP)
-coupledMultiHeadSSMSystem = Step $ \case
-  ((h1, h2), (Right aff1, Right aff2)) ->
-    let AffVec a1 b1 = aff1
-        AffVec a2 b2 = aff2
-        -- Head 1 receives a cross-term from head 2's state.
-        cross = zipWith (*) h2 (zipWith (\_ _ -> 0.1) h2 h2)
-        h1' = zipWith (+) (zipWith (+) (zipWith (*) a1 h1) b1) cross
-        h2' = zipWith (+) (zipWith (*) a2 h2) b2
-     in ((h1', h2'), ((h1', ()), (h2', ())))
-  (_, (Left v, _)) -> absurd v
-  (_, (_, Left v)) -> absurd v
+coupledMultiHeadSSMSystem = Step $ \((h1, h2), (aff1, aff2)) ->
+  let AffVec a1 b1 = aff1
+      AffVec a2 b2 = aff2
+      -- Head 1 receives a cross-term from head 2's state.
+      cross = zipWith (*) h2 (zipWith (\_ _ -> 0.1) h2 h2)
+      h1' = zipWith (+) (zipWith (+) (zipWith (*) a1 h1) b1) cross
+      h2' = zipWith (+) (zipWith (*) a2 h2) b2
+   in ((h1', h2'), (h1', h2'))
