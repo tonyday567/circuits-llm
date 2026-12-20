@@ -23,7 +23,7 @@ module Circuit.LLM.SSM
     assocScanVec,
     assocSSMVec,
 
-    -- * Monomial body view
+    -- * Uniform body view
     mooreMorphism,
     ssmSystemVec,
 
@@ -43,7 +43,7 @@ module Circuit.LLM.SSM
 where
 
 import Circuit.Channel (Channel (..), Moore, Step (..))
-import Circuit.Poly (Dir, Mono, PTensor, Pos)
+import Circuit.Uniform (Dir, Dirichlet, Pos, Uniform)
 import Data.List (foldl1', scanl')
 import NumHask.Array (Array, zipWith)
 import Prelude hiding (zipWith)
@@ -191,19 +191,18 @@ ssmSystemVec = Step $ \(h, d) ->
    in (h', h')
 
 -- ---------------------------------------------------------------------------
--- Multi-head SSM as a PTensor-polynomial body
+-- Multi-head SSM as a Dirichlet interface body
 -- ---------------------------------------------------------------------------
 
--- | The two-head Dirichlet polynomial.
-type MultiHeadP = PTensor (Mono AffVec (Array Double)) (Mono AffVec (Array Double))
+-- | The two-head Dirichlet interface.
+type MultiHeadP = Dirichlet (Uniform AffVec (Array Double)) (Uniform AffVec (Array Double))
 
 -- | Two independent vector SSM heads packaged as a single fused body over
--- the Dirichlet tensor @MultiHeadP@.
+-- the Day-× (Dirichlet) interface @MultiHeadP@.
 --
 -- The two heads share the same input /direction type/ ('AffVec') but receive
--- independent direction values.  This is the right polynomial for parallel
--- layers: both heads fire on the same tick, each with its own input.  A
--- cartesian 'Prod' would force a choice between heads via @Either@ directions.
+-- independent direction values.  This is the right interface for parallel
+-- layers: both heads fire on the same tick, each with its own input.
 multiHeadSSMSystem :: Step (,) (,) (Array Double, Array Double) (Array Double, Array Double) (->) (Dir MultiHeadP) (Pos MultiHeadP)
 multiHeadSSMSystem = Step $ \((h1, h2), (aff1, aff2)) ->
   let AffVec a1 b1 = aff1
