@@ -42,8 +42,8 @@ module Circuit.LLM.SSM
   )
 where
 
+import Circuit.Category (Dir, Dirichlet, Pos, Uniform)
 import Circuit.Channel (Channel (..), Moore, Step (..))
-import Circuit.Uniform (Dir, Dirichlet, Pos, Uniform)
 import Data.List (foldl1', scanl')
 import NumHask.Array (Array, zipWith)
 import Prelude hiding (zipWith)
