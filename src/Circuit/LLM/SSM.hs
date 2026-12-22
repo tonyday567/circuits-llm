@@ -172,7 +172,7 @@ assocSSMVec h0 = map (\(AffVec a b) -> zipWith (+) (zipWith (*) a h0) b) . assoc
 
 -- | Run a deterministic monomial body over a list of inputs, returning
 -- the observations and the final state.  This is the same semantics as
--- 'Circuit.Channel.scanM' over the corresponding 'Moore', but stated
+-- 'Circuit.Channel.scan' over the corresponding 'Moore', but stated
 -- directly on the 'Step' view.
 mooreMorphism :: Step (,) (,) s s (->) i o -> s -> [i] -> ([o], s)
 mooreMorphism (Step sys) s0 is = go s0 is []

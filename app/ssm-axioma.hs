@@ -1,6 +1,6 @@
 module Main where
 
-import Circuit.Channel (Step (..), scanM)
+import Circuit.Channel (Step (..), scan)
 import Circuit.LLM.Attention (causalMask, multiHeadAttention)
 import Circuit.LLM.SSM
   ( Aff (..),
@@ -211,11 +211,11 @@ main = do
                 | k <- chunkSizes
                 ],
         check "SSM Process scan equals sequential scan" $
-          let procResult = drop 1 (scanM 0 ssmProcess steps)
+          let procResult = drop 1 (scan 0 ssmProcess steps)
               seqResult = seqSSM 0 steps
            in and [approx x y | (x, y) <- zip procResult seqResult],
         check "SSM Process scan equals associative scan" $
-          let procResult = drop 1 (scanM 0 ssmProcess steps)
+          let procResult = drop 1 (scan 0 ssmProcess steps)
               assocResult = assocSSM 0 steps
            in and [approx x y | (x, y) <- zip procResult assocResult],
         check "SSM vector sequential scan equals associative scan" $
@@ -285,7 +285,7 @@ main = do
         check "SSM process carries h0 as an explicit seed" $
           let h0 = 3.0
               affs = [Aff 0.5 1, Aff 0.5 2, Aff 0.5 3]
-              procResult = drop 1 (scanM h0 ssmProcess affs)
+              procResult = drop 1 (scan h0 ssmProcess affs)
               seqResult = seqSSM h0 affs
            in and [approx x y | (x, y) <- zip procResult seqResult],
         -- -----------------------------------------------------------------------
