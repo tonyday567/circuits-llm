@@ -118,7 +118,7 @@ ssmSystem :: Moore (,) Double (->) Aff Double
 ssmSystem =
   Channel
     (\(h, aff) -> let Aff a b = aff in a * h + b)
-    (\h -> ((), h))
+    (\h -> (h, h))
 
 -- | The same recurrent 'Moore' presented for canonical scans.
 ssmProcess :: Moore (,) Double (->) Aff Double
